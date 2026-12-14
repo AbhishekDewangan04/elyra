@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == "dewanganabhishek1098@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(data) {
+      return isSignedIn() && data.uid == request.auth.uid;
+    }
+
+    function isCreatingOwn() {
+      return isSignedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /Prompt/{id} {
+      allow read: if true;
+      allow create: if isCreatingOwn();
+      allow update, delete: if isOwner(resource.data);
+    }
+
+    match /Conversation/{id} {
+      allow read: if isAdmin() || isOwner(resource.data) || resource.data.shared == true;
+      allow create: if isCreatingOwn();
+      allow update, delete: if isOwner(resource.data);
+    }
+
+    match /Message/{id} {
+      allow read: if isAdmin() || isOwner(resource.data) || get(/databases/$(database)/documents/Conversation/$(resource.data.conversation_id)).data.shared == true;
+      allow create: if isCreatingOwn();
+      allow update, delete: if isOwner(resource.data);
+    }
+
+    match /ContactMessage/{id} {
+      allow create: if true;
+      allow read: if isAdmin() || isOwner(resource.data);
+      allow update, delete: if isOwner(resource.data);
+    }
+
+    match /{collection}/{id} {
+      allow read: if isAdmin() || isOwner(resource.data);
+      allow create: if isCreatingOwn();
+      allow update, delete: if isOwner(resource.data);
+    }
+  }
+}
